@@ -8,7 +8,7 @@
 #
 # Subcommands:
 #   ocp get <version|channel|X.Y>  Download + verify + install a version
-#   ocp use <version>           Point openshift-install/oc/kubectl at a version
+#   ocp use <version|X.Y>       Point openshift-install/oc/kubectl at a version
 #   ocp list [installed]        List installed versions with disk usage (* = active)
 #   ocp list available [X.Y]    List versions available on the mirror
 #   ocp list channels <X.Y>     List a minor's channels and their versions
@@ -18,7 +18,7 @@ set -euo pipefail
 
 # ---- configuration ---------------------------------------------------------
 
-VERSION="0.9.4"
+VERSION="0.9.5"
 
 # Despite the "x86_64" in the path, this is the mirror's cross-platform client
 # directory: each version dir holds the linux, linux-arm64, mac and mac-arm64
@@ -172,7 +172,8 @@ Usage:
                               --mirror-only    only oc-mirror (Linux only)
                               --rhel8          oc-mirror: force the RHEL8 build
                               --use            activate it afterwards
-  ocp use <version>           Activate a version (swap symlinks)
+  ocp use <version|X.Y>       Activate a version (swap symlinks); X.Y picks
+                              the newest installed X.Y.z
   ocp list [installed]        List installed versions with disk usage (* = active)
   ocp list available [X.Y]    List versions available on the mirror; with X.Y,
                               tag each with its channels [candidate, fast, ...]
@@ -576,12 +577,33 @@ cmd_use() {
   [ -n "$version" ] || die "usage: ocp use <version>"
   require_version "$version"
 
+  # Short version (X.Y) -> newest installed X.Y.z. GA releases win over
+  # pre-releases (sort -V ranks 4.20.0-rc.1 above 4.20.0).
+  local bare f v
+  if [[ "$version" =~ ^[0-9]+\.[0-9]+$ ]]; then
+    local minor="$version" found=()
+    shopt -s nullglob
+    for bare in "${ALL_COMPONENTS[@]}"; do
+      for f in "$BIN_DIR/$bare-$minor".* "$BIN_DIR/$bare-$minor"-*; do
+        [ -L "$f" ] && continue
+        v="${f##*/$bare-}"
+        is_version "$v" && found+=("$v")
+      done
+    done
+    shopt -u nullglob
+    [ "${#found[@]}" -gt 0 ] \
+      || die "no $minor.z installed; see 'ocp list', or run 'ocp get $minor'"
+    version="$(printf '%s\n' "${found[@]}" | grep -v -- - | vsort | tail -n1)" || true
+    [ -n "$version" ] || version="$(printf '%s\n' "${found[@]}" | vsort | tail -n1)"
+    info "Short version '$minor' -> $version (newest installed)"
+  fi
+
   # Tolerate partial installs: require at least one component, not all three.
-  local bare any=0
+  local any=0
   for bare in "${ALL_COMPONENTS[@]}"; do
     [ -x "$BIN_DIR/$bare-$version" ] && any=1
   done
-  [ "$any" = 1 ] || die "$version not installed; run 'ocp get $version' first"
+  [ "$any" = 1 ] || die "$version not installed; see 'ocp list', or run 'ocp get $version'"
 
   # Relative links, contained to a subshell so the cd doesn't leak.
   ( cd "$BIN_DIR" || die "cannot cd to $BIN_DIR"

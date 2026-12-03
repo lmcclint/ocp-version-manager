@@ -30,7 +30,7 @@ ocp get --with-mirror <ver>     # also fetch oc-mirror (Linux only)
 ocp get --installer-only <ver>  # only openshift-install
 ocp get --mirror-only <ver>     # only oc-mirror (Linux only)
 ocp get --use <ver>             # install, then activate it (runs 'use')
-ocp use <version>               # activate a version (swap symlinks)
+ocp use <version|X.Y>           # activate a version (X.Y = newest installed X.Y.z)
 ocp list [installed]            # list installed versions (* = active, with components + disk usage)
 ocp list available [X.Y|chan]   # list versions on the mirror (e.g. 4.20, stable-4.20)
 ocp list channels <X.Y>         # list a minor's channels + the version each points to
@@ -133,6 +133,7 @@ ocp get stable-4.15                # channel — resolves to the concrete versio
 ocp list available 4.14            # all 4.14.z available on the mirror
 ocp list channels 4.14             # 4.14 channels and the version each points to
 ocp use 4.14.1                     # oc/kubectl now point at 4.14.1
+ocp use 4.14                       # newest installed 4.14.z
 ocp list
 ```
 
@@ -144,6 +145,10 @@ Version arguments accept three forms:
   the mirror has no `stable` channel for that minor version, the tool tries
   `fast`, then `candidate`. The output shows the channel that it used. This
   lets you install a minor version before it is GA, such as `5.0`.
+
+`ocp use` accepts an exact version or a short `X.Y`. With `X.Y`, it activates
+the newest installed `X.Y.z`. It prefers GA builds over pre-releases (`-ec`,
+`-rc`). It does not download anything; run `ocp list` to see what is installed.
 
 Channels resolve to a concrete version through the mirror's `release.txt`. The
 binaries always use the real version number in their names.

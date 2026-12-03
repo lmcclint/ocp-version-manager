@@ -45,6 +45,23 @@ echo "=== use full version: installer symlink restored ==="
 
 echo "=== use nonexistent version errors ==="
 err="$("$OCP" use 9.9.9 2>&1)"; assert_re '9.9.9 not installed' "$err" "use missing version errors"
+assert_re "see 'ocp list'" "$err" "missing version points at ocp list"
+
+echo "=== use X.Y picks the newest installed X.Y.z, GA over pre-release ==="
+for v in 4.17.2 4.17.10 4.17.11-rc.1; do stub "$OCP_BIN_DIR/oc-$v"; done
+stub "$OCP_BIN_DIR/oc-4.170.1"   # must not match 4.17
+out="$("$OCP" use 4.17 2>&1)"; assert_eq 0 "$?" "use X.Y exits 0"
+assert_re "'4\.17' -> 4\.17\.10" "$out" "reports the chosen version"
+assert_eq "oc-4.17.10" "$(readlink "$OCP_BIN_DIR/oc")" "X.Y links newest GA patch"
+
+echo "=== use X.Y with only pre-releases falls back to the newest one ==="
+for v in 5.0.0-ec.2 5.0.0-rc.1; do stub "$OCP_BIN_DIR/oc-$v"; done
+"$OCP" use 5.0 >/dev/null 2>&1
+assert_eq "oc-5.0.0-rc.1" "$(readlink "$OCP_BIN_DIR/oc")" "X.Y with only pre-releases links newest"
+
+echo "=== use X.Y with nothing installed points at list/get ==="
+err="$("$OCP" use 4.99 2>&1)"; assert_eq 1 "$?" "use uninstalled X.Y fails"
+assert_re "no 4\.99\.z installed; see 'ocp list', or run 'ocp get 4\.99'" "$err" "uninstalled X.Y hint"
 
 echo "=== exit codes are 0 for non-downloading commands ==="
 "$OCP" --version >/dev/null 2>&1; assert_eq 0 "$?" "--version exits 0"
