@@ -36,7 +36,21 @@ ocp list available [X.Y|chan]   # list versions on the mirror (e.g. 4.20, stable
 ocp list channels <X.Y>         # list a minor's channels + the version each points to
 ocp remove <version>            # remove an installed version's binaries
 ocp update                      # update ocp itself to the latest version
-ocp --version                   # print the ocp version
+ocp --version                   # print the ocp version + the active binary versions
+```
+
+`ocp --version` prints the ocp version on the first line. Then it shows the
+version that each bare symlink points to. It reads the symlink names and does
+not run the binaries, so it is fast and works offline. An unset component shows
+`-`. `oc-mirror` shows only when it is linked. The command also flags two
+problems: a symlink that ocp did not create, and a binary that an earlier
+`$PATH` entry shadows:
+
+```
+ocp 0.9.6
+  openshift-install  5.0.0
+  oc                 5.0.0 (shadowed by /usr/local/bin/oc)
+  kubectl            5.0.0 (shadowed by /usr/local/bin/kubectl)
 ```
 
 `ocp update` replaces the current script with the latest copy from the `main`

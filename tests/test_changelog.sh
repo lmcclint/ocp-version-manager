@@ -8,7 +8,7 @@ set -u
 mkdir -p "$TESTDIR/bin"
 cp "$OCP" "$TESTDIR/bin/ocp"; chmod +x "$TESTDIR/bin/ocp"
 SUT="$TESTDIR/bin/ocp"
-cur="$("$SUT" --version 2>&1 | awk '{print $2}')"
+cur="$("$SUT" --version 2>&1 | head -n1 | awk '{print $2}')"
 
 if ! curl -fsSL "file://$SUT" -o /dev/null 2>/dev/null; then
   echo "SKIP: this curl lacks file:// support; skipping changelog tests" >&2
