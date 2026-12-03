@@ -63,6 +63,29 @@ echo "=== use X.Y with nothing installed points at list/get ==="
 err="$("$OCP" use 4.99 2>&1)"; assert_eq 1 "$?" "use uninstalled X.Y fails"
 assert_re "no 4\.99\.z installed; see 'ocp list', or run 'ocp get 4\.99'" "$err" "uninstalled X.Y hint"
 
+echo "=== --version lists the active binaries ==="
+# Put BIN_DIR first on PATH so nothing on the host shadows the stubs.
+"$OCP" use 4.15.0 >/dev/null 2>&1
+out="$(PATH="$OCP_BIN_DIR:$PATH" "$OCP" --version 2>&1)"
+assert_re '^ocp [0-9]+\.[0-9]+\.[0-9]+$' "$(printf '%s\n' "$out" | head -n1)" "first line is still 'ocp X.Y.Z'"
+assert_re '^  oc +4\.15\.0$'            "$out" "oc version shown"
+assert_re '^  kubectl +4\.15\.0$'       "$out" "kubectl version shown"
+assert_re '^  openshift-install +-$'    "$out" "unset core component shown as -"
+assert_no_re 'oc-mirror'                "$out" "unlinked optional component hidden"
+
+stub "$OCP_BIN_DIR/oc-mirror-4.15.0"; "$OCP" use 4.15.0 >/dev/null 2>&1
+out="$(PATH="$OCP_BIN_DIR:$PATH" "$OCP" --version 2>&1)"
+assert_re '^  oc-mirror +4\.15\.0$'     "$out" "linked optional component shown"
+
+echo "=== --version flags shadowed and foreign links ==="
+stub "$TESTDIR/shadow/oc"
+out="$(PATH="$TESTDIR/shadow:$OCP_BIN_DIR:$PATH" "$OCP" --version 2>&1)"
+assert_re "^  oc +4\.15\.0 \(shadowed by $TESTDIR/shadow/oc\)$" "$out" "PATH shadowing flagged"
+stub "$TESTDIR/wrapper"; rm -f "$OCP_BIN_DIR/kubectl"; ln -s "$TESTDIR/wrapper" "$OCP_BIN_DIR/kubectl"
+out="$(PATH="$OCP_BIN_DIR:$PATH" "$OCP" --version 2>&1)"
+assert_re '^  kubectl +-> .*/wrapper \(not managed by ocp\)$' "$out" "foreign symlink flagged"
+rm -f "$OCP_BIN_DIR/kubectl" "$OCP_BIN_DIR/oc-mirror" "$OCP_BIN_DIR/oc-mirror-4.15.0"
+
 echo "=== exit codes are 0 for non-downloading commands ==="
 "$OCP" --version >/dev/null 2>&1; assert_eq 0 "$?" "--version exits 0"
 "$OCP" list      >/dev/null 2>&1; assert_eq 0 "$?" "list exits 0"

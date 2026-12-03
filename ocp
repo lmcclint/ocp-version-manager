@@ -18,7 +18,7 @@ set -euo pipefail
 
 # ---- configuration ---------------------------------------------------------
 
-VERSION="0.9.5"
+VERSION="0.9.6"
 
 # Despite the "x86_64" in the path, this is the mirror's cross-platform client
 # directory: each version dir holds the linux, linux-arm64, mac and mac-arm64
@@ -180,7 +180,7 @@ Usage:
   ocp list channels <X.Y>     List a minor's channels and the version each points to
   ocp remove <version>        Remove an installed version
   ocp update                  Update ocp itself to the latest version
-  ocp --version               Print the ocp version
+  ocp --version               Print the ocp version and the active binaries
 
 Examples:
   ocp get 4.18              (resolves to latest stable-4.18)
@@ -667,6 +667,33 @@ cmd_list() {
   [ -n "$total" ] && printf '\nTotal disk: %s\n' "$total"
 }
 
+# Print ocp's own version, then the version each bare symlink points at.
+# Read from the symlinks, not by running the binaries: instant and offline,
+# and per-component so a partial or mixed activation is visible. Flags a bare
+# link ocp didn't make, and one shadowed by an earlier entry on $PATH.
+cmd_version() {
+  printf 'ocp %s\n' "$VERSION"
+  local bare link target v resolved
+  for bare in "${ALL_COMPONENTS[@]}"; do
+    link="$BIN_DIR/$bare"
+    if [ -L "$link" ]; then
+      target="$(readlink "$link")"
+      v="${target##*$bare-}"
+      is_version "$v" || v="-> $target (not managed by ocp)"
+    elif [ -e "$link" ]; then
+      v="(not managed by ocp)"
+    else
+      # Optional components only appear when linked.
+      case " ${OPTIONAL_COMPONENTS[*]} " in *" $bare "*) continue ;; esac
+      v="-"
+    fi
+    resolved="$(command -v "$bare" 2>/dev/null)" || resolved=""
+    [ -n "$resolved" ] && [ "$resolved" != "$link" ] && [ "$v" != "-" ] \
+      && v="$v (shadowed by $resolved)"
+    printf '  %-18s %s\n' "$bare" "$v"
+  done
+}
+
 cmd_list_versions() {
   require curl
   local filter="${1:-}" url="$BASE_URL/" pat=""
@@ -873,7 +900,7 @@ main() {
     list-channels) cmd_list_channels "$@" ;;
     remove|rm)   cmd_remove "$@" ;;
     update|--update) cmd_update "$@" ;;
-    --version|-V|version) printf 'ocp %s\n' "$VERSION" ;;
+    --version|-V|version) cmd_version ;;
     ""|-h|--help|help) usage ;;
     *) err "unknown command: $sub"; usage; exit 1 ;;
   esac

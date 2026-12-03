@@ -8,7 +8,7 @@ set -u
 mkdir -p "$TESTDIR/bin"
 cp "$OCP" "$TESTDIR/bin/ocp"; chmod +x "$TESTDIR/bin/ocp"
 SUT="$TESTDIR/bin/ocp"
-cur="$("$SUT" --version 2>&1 | awk '{print $2}')"
+cur="$("$SUT" --version 2>&1 | head -n1 | awk '{print $2}')"
 
 echo "=== --version / version ==="
 assert_re "^ocp $cur\$" "$("$SUT" --version 2>&1)" "--version prints the embedded version"

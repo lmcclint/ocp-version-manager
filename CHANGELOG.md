@@ -4,6 +4,9 @@ All notable changes to `ocp`. Newest first. Each `## X.Y.Z` section matches a
 `VERSION` released to `main`; `ocp update` prints the sections between a user's
 current version and the version they update to.
 
+## 0.9.6
+- `ocp --version` also lists the version each active binary (`openshift-install`, `oc`, `kubectl`, and `oc-mirror` when linked) points to, and flags symlinks ocp didn't create or binaries shadowed by an earlier `$PATH` entry. The first line is still `ocp X.Y.Z`; scripts parsing the whole output should read only line 1
+
 ## 0.9.5
 - `ocp use X.Y` (e.g. `ocp use 5.0`) activates the newest installed `X.Y.z`, preferring GA over pre-release builds
 - `ocp use` of a version that isn't installed now points you at `ocp list`
